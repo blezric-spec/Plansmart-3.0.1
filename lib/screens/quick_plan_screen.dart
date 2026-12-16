@@ -1,0 +1,167 @@
+// Simple Create Plan screen: type indicator, choose class and subject, tap Generate.
+// Needs: supabase_flutter in pubspec.yaml, and Supabase.initialize() already called in main().
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class QuickPlanScreen extends StatefulWidget {
+  const QuickPlanScreen({super.key});
+  @override
+  State<QuickPlanScreen> createState() => _QuickPlanScreenState();
+}
+
+class _QuickPlanScreenState extends State<QuickPlanScreen> {
+  static const subjectsByClass = <String, List<String>>{
+    'K1': ['Kindergarten'],
+    'K2': ['Kindergarten'],
+    'B1': ['Creative Arts', 'English Language', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+    'B2': ['Creative Arts', 'English Language', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+    'B3': ['Creative Arts', 'English Language', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+    'B4': ['Computing', 'Creative Arts', 'English Language', 'French', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+    'B5': ['Computing', 'Creative Arts', 'English Language', 'French', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+    'B6': ['Computing', 'Creative Arts', 'English Language', 'French', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+  };
+  static List<String> get classes => subjectsByClass.keys.toList();
+
+  final _code = TextEditingController();
+  String _class = 'B4';
+  List<String> get subjects => subjectsByClass[_class] ?? [];
+  String? _subject;
+  bool _loading = false;
+  String? _error;
+  Map<String, dynamic>? _plan;
+  Map<String, dynamic>? _indicator;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _generate() async {
+    if (_subject == null || _code.text.trim().isEmpty) {
+      setState(() => _error = 'Choose a subject and enter the indicator code.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+      _plan = null;
+    });
+    try {
+      final res = await Supabase.instance.client.functions.invoke(
+        'generate-plan-v2',
+        body: {'class_level': _class, 'subject': _subject, 'indicator_code': _code.text.trim()},
+      );
+      final data = res.data as Map<String, dynamic>;
+      setState(() {
+        _plan = Map<String, dynamic>.from(data['plan'] as Map);
+        _indicator = Map<String, dynamic>.from(data['indicator'] as Map);
+      });
+    } on FunctionException catch (e) {
+      final d = e.details;
+      setState(() => _error = (d is Map && d['error'] != null)
+          ? d['error'].toString()
+          : 'Could not generate the plan. Check your internet and try again.');
+    } catch (_) {
+      setState(() => _error = 'Could not generate the plan. Check your internet and try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _section(String title, dynamic value) {
+    if (value == null || (value is List && value.isEmpty) || value.toString().isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final lines = value is List ? value.map((e) => '• $e').join('\n') : value.toString();
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 6),
+          SelectableText(lines),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _plan;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('PlanSmart AI'),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => Supabase.instance.client.auth.signOut(),
+          ),
+        ],
+      ),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        DropdownButtonFormField<String>(
+          value: _class,
+          decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()),
+          items: classes
+              .map((c) => DropdownMenuItem(value: c, child: Text(c.startsWith('K') ? 'KG ${c.substring(1)}' : 'Basic ${c.substring(1)}')))
+              .toList(),
+          onChanged: (v) => setState(() {
+            _class = v ?? _class;
+            _subject = null;
+          }),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          value: _subject,
+          decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
+          items: subjects.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          onChanged: (v) => setState(() => _subject = v),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _code,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+              labelText: 'Indicator code', hintText: 'e.g. B4.1.1.1.1 or K1.1.1.1.1', border: OutlineInputBorder()),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _loading ? null : _generate,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: _loading
+                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Generate', style: TextStyle(fontSize: 16)),
+          ),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        if (p != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text('${_indicator?['code']}  ${_indicator?['indicator'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          _section('Learning objectives', p['objectives']),
+          _section('Core competencies', p['core_competencies']),
+          _section('Keywords', p['keywords']),
+          _section('Teaching and learning resources', p['resources']),
+          _section('Previous knowledge', p['previous_knowledge']),
+          _section('Introduction', p['introduction']),
+          _section('Teacher activities', p['teacher_activities']),
+          _section('Learner activities', p['learner_activities']),
+          _section('Lesson development', p['lesson_development']),
+          _section('Assessment', p['assessment']),
+          _section('Exercises', p['exercises']),
+          _section('Reflection', p['reflection']),
+        ],
+      ]),
+    );
+  }
+}
