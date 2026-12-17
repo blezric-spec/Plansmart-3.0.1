@@ -49,7 +49,7 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     });
     try {
       final res = await Supabase.instance.client.functions.invoke(
-        'generate-plan-v2',
+        'generate-plan-',
         body: {'class_level': _class, 'subject': _subject, 'indicator_code': _code.text.trim()},
       );
       final data = res.data as Map<String, dynamic>;
