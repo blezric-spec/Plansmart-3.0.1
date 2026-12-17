@@ -36,6 +36,14 @@ jobs:
             flutter create --platforms=android --project-name plansmart_ai --org com.emrictech .
           fi
 
+      - name: Add internet permission
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.INTERNET"\/>/' "$MANIFEST"
+          fi
+          grep -n "INTERNET" "$MANIFEST"
+
       - name: Install dependencies
         run: flutter pub get
 
