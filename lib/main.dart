@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/auth_screen.dart';
-import 'screens/quick_plan_screen.dart';
+import 'screens/home_shell.dart';
 
 // Provided at build time by the GitHub Actions workflow (from your repo secrets).
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -28,7 +28,10 @@ class PlanSmartApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: royalBlue, secondary: const Color(0xFFDC2626)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: royalBlue,
+          secondary: const Color(0xFFDC2626),
+        ),
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
       ),
       home: configured
@@ -57,7 +60,7 @@ class AuthGate extends StatelessWidget {
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, _) {
         final session = Supabase.instance.client.auth.currentSession;
-        return session == null ? const AuthScreen() : const QuickPlanScreen();
+        return session == null ? const AuthScreen() : const HomeShell();
       },
     );
   }
