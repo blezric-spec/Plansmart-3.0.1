@@ -1,7 +1,7 @@
-// Simple Create Plan screen: type indicator, choose class and subject, tap Generate.
-// Needs: supabase_flutter in pubspec.yaml, and Supabase.initialize() already called in main().
+// Create Plan screen: choose class and subject, type indicator, tap Generate.
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../plan_pdf.dart';
 
 class QuickPlanScreen extends StatefulWidget {
   const QuickPlanScreen({super.key});
@@ -27,15 +27,21 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
   List<String> get subjects => subjectsByClass[_class] ?? [];
   String? _subject;
   bool _loading = false;
+  bool _printing = false;
   String? _error;
   Map<String, dynamic>? _plan;
   Map<String, dynamic>? _indicator;
+  String _planClass = 'B4';
+  String? _planSubject;
 
   @override
   void dispose() {
     _code.dispose();
     super.dispose();
   }
+
+  String _classLabel(String c) =>
+      c.startsWith('K') ? 'KG ${c.substring(1)}' : c.substring(1);
 
   Future<void> _generate() async {
     if (_subject == null || _code.text.trim().isEmpty) {
@@ -49,13 +55,15 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     });
     try {
       final res = await Supabase.instance.client.functions.invoke(
-        'generate-plan-v2-',
+        'generate-plan-v2',
         body: {'class_level': _class, 'subject': _subject, 'indicator_code': _code.text.trim()},
       );
       final data = res.data as Map<String, dynamic>;
       setState(() {
         _plan = Map<String, dynamic>.from(data['plan'] as Map);
         _indicator = Map<String, dynamic>.from(data['indicator'] as Map);
+        _planClass = _class;
+        _planSubject = _subject;
       });
     } on FunctionException catch (e) {
       final d = e.details;
@@ -66,6 +74,28 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
       setState(() => _error = 'Could not generate the plan. Check your internet and try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _printPlan() async {
+    final plan = _plan;
+    if (plan == null) return;
+    setState(() => _printing = true);
+    try {
+      await printPlan(
+        plan: plan,
+        indicator: _indicator ?? <String, dynamic>{},
+        className: _classLabel(_planClass),
+        subject: _planSubject ?? '',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not create the PDF. Check your internet and try again.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _printing = false);
     }
   }
 
@@ -148,18 +178,27 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
             child: Text('${_indicator?['code']}  ${_indicator?['indicator'] ?? ''}',
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
-          _section('Learning objectives', p['objectives']),
-          _section('Core competencies', p['core_competencies']),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: OutlinedButton.icon(
+              onPressed: _printing ? null : _printPlan,
+              icon: _printing
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.print_outlined),
+              label: Text(_printing ? 'Preparing...' : 'Download / Print'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            ),
+          ),
+          _section('Strand', p['strand']),
+          _section('Sub-strand', p['sub_strand']),
+          _section('Content standard', p['content_standard']),
+          _section('Performance indicator', p['performance_indicator']),
+          _section('Core competences', p['core_competences']),
           _section('Keywords', p['keywords']),
-          _section('Teaching and learning resources', p['resources']),
-          _section('Previous knowledge', p['previous_knowledge']),
-          _section('Introduction', p['introduction']),
-          _section('Teacher activities', p['teacher_activities']),
-          _section('Learner activities', p['learner_activities']),
-          _section('Lesson development', p['lesson_development']),
-          _section('Assessment', p['assessment']),
-          _section('Exercises', p['exercises']),
-          _section('Reflection', p['reflection']),
+          _section('Teaching and learning resources', p['tlr']),
+          _section('Phase 1: Starter', p['starter']),
+          _section('Phase 2: Main', p['main']),
+          _section('Phase 3: Plenary / Reflection', p['plenary']),
         ],
       ]),
     );
