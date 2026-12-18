@@ -1,7 +1,7 @@
 name: plansmart_ai
 description: PlanSmart AI - Smarter Planning. Better Teaching. Brighter Futures.
 publish_to: "none"
-version: 2.0.0+1
+version: 2.1.0+2
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.8.0
+  shared_preferences: ^2.3.0
 
 dev_dependencies:
   flutter_test:
