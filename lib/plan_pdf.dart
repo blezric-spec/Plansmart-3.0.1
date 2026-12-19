@@ -4,11 +4,18 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'school_profile.dart';
+
+String planClassLabel(String c) => c.startsWith('K')
+    ? 'KG ${c.substring(1)}'
+    : (c.length > 1 ? c.substring(1) : c);
+
 Future<Uint8List> buildPlanPdf({
   required Map<String, dynamic> plan,
   required Map<String, dynamic> indicator,
   required String className,
   required String subject,
+  SchoolProfile profile = const SchoolProfile(),
 }) async {
   late pw.Font regular;
   late pw.Font bold;
@@ -133,11 +140,12 @@ Future<Uint8List> buildPlanPdf({
           ),
         ),
         pw.SizedBox(height: 6),
-        field('DISTRICT:', ''),
-        field('SCHOOL:', ''),
+        field('DISTRICT:', clean(profile.district)),
+        field('SCHOOL:', clean(profile.school)),
         pw.Row(children: [
-          pw.Expanded(child: field('ACADEMIC YEAR:', '')),
-          pw.Expanded(child: field('TERM:', '')),
+          pw.Expanded(
+              child: field('ACADEMIC YEAR:', clean(profile.academicYear))),
+          pw.Expanded(child: field('TERM:', clean(profile.term))),
         ]),
         field('WEEK:', ''),
         pw.Row(children: [
@@ -146,7 +154,10 @@ Future<Uint8List> buildPlanPdf({
         ]),
         pw.SizedBox(height: 6),
         grid([
-          [field('WEEK ENDING:', ''), field('CLASS SIZE:', '')],
+          [
+            field('WEEK ENDING:', ''),
+            field('CLASS SIZE:', clean(profile.classSize)),
+          ],
         ]),
         grid([
           [
@@ -186,7 +197,7 @@ Future<Uint8List> buildPlanPdf({
         phases,
         pw.SizedBox(height: 12),
         pw.Row(children: [
-          pw.Expanded(child: field('Writer:', 'Mr. Eric Seyram Zokli')),
+          pw.Expanded(child: field('Writer:', clean(profile.writer))),
           pw.Expanded(child: field('Vetted by:', '')),
         ]),
         field('Sign:', ''),
@@ -201,12 +212,14 @@ Future<void> printPlan({
   required Map<String, dynamic> indicator,
   required String className,
   required String subject,
+  SchoolProfile profile = const SchoolProfile(),
 }) async {
   final bytes = await buildPlanPdf(
     plan: plan,
     indicator: indicator,
     className: className,
     subject: subject,
+    profile: profile,
   );
   await Printing.layoutPdf(
     name: 'Learner plan',
