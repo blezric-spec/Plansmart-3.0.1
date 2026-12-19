@@ -33,6 +33,21 @@ class PlanSmartApp extends StatelessWidget {
           secondary: const Color(0xFFDC2626),
         ),
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: royalBlue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          titleTextStyle: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        navigationBarTheme: const NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: Color(0xFFDBEAFE),
+        ),
       ),
       home: configured
           ? const AuthGate()
