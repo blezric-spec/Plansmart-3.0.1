@@ -1,4 +1,4 @@
-// Create Plan screen: choose class and subject, type indicator, tap Generate.
+// Create Plan screen: choose class, subject, week, date and indicator, then Generate.
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../plan_pdf.dart';
@@ -28,6 +28,8 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
   String _class = 'B4';
   List<String> get subjects => subjectsByClass[_class] ?? [];
   String? _subject;
+  int? _week;
+  DateTime? _date;
   bool _loading = false;
   bool _printing = false;
   String? _error;
@@ -42,6 +44,20 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     super.dispose();
   }
 
+  String _iso(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date ?? DateTime.now(),
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2035),
+      helpText: 'Date of your first lesson',
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
   Future<void> _generate() async {
     final subject = _subject;
     final code = _code.text.trim();
@@ -50,6 +66,8 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
       return;
     }
     final level = _class;
+    final week = _week;
+    final date = _date;
     setState(() {
       _loading = true;
       _error = null;
@@ -62,6 +80,10 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
       );
       final data = res.data as Map<String, dynamic>;
       final plan = Map<String, dynamic>.from(data['plan'] as Map);
+      plan['_meta'] = {
+        'week': week?.toString() ?? '',
+        'date': date == null ? '' : _iso(date),
+      };
       final indicator = Map<String, dynamic>.from(data['indicator'] as Map);
       setState(() {
         _plan = plan;
@@ -122,27 +144,65 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     }
   }
 
-  Widget _section(String title, dynamic value) {
+  InputDecoration _dec(String label, IconData icon, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon),
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Color(0x14000000), blurRadius: 14, offset: Offset(0, 5)),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _section(String title, IconData icon, dynamic value) {
     if (value == null || (value is List && value.isEmpty) || value.toString().isEmpty) {
       return const SizedBox.shrink();
     }
     final lines = value is List ? value.map((e) => '• $e').join('\n') : value.toString();
-    return Card(
-      margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          const SizedBox(height: 6),
-          SelectableText(lines),
+    return _card(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDBEAFE),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: const Color(0xFF1E40AF)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(title,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ),
         ]),
-      ),
+        const SizedBox(height: 10),
+        SelectableText(lines, style: const TextStyle(height: 1.4)),
+      ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = _plan;
+    final date = _date;
     return Scaffold(
       appBar: AppBar(
         title: const Text('PlanSmart AI'),
@@ -154,74 +214,174 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
           ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        DropdownButtonFormField<String>(
-          value: _class,
-          decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()),
-          items: classes
-              .map((c) => DropdownMenuItem(value: c, child: Text(c.startsWith('K') ? 'KG ${c.substring(1)}' : 'Basic ${c.substring(1)}')))
-              .toList(),
-          onChanged: (v) => setState(() {
-            _class = v ?? _class;
-            _subject = null;
-          }),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+        _card(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: const [
+              Icon(Icons.edit_note, color: Color(0xFF1E40AF)),
+              SizedBox(width: 8),
+              Text('Lesson details',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ]),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _class,
+              isExpanded: true,
+              decoration: _dec('Class', Icons.groups_outlined),
+              items: classes
+                  .map((c) => DropdownMenuItem(
+                        value: c,
+                        child: Text(c.startsWith('K') ? 'KG ${c.substring(1)}' : 'Basic ${c.substring(1)}'),
+                      ))
+                  .toList(),
+              onChanged: (v) => setState(() {
+                _class = v ?? _class;
+                _subject = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _subject,
+              isExpanded: true,
+              decoration: _dec('Subject', Icons.menu_book_outlined),
+              items: subjects.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+              onChanged: (v) => setState(() => _subject = v),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              value: _week,
+              isExpanded: true,
+              decoration: _dec('Week', Icons.view_week_outlined),
+              items: [
+                for (var i = 1; i <= 16; i++)
+                  DropdownMenuItem(value: i, child: Text('Week $i')),
+              ],
+              onChanged: (v) => setState(() => _week = v),
+            ),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: _pickDate,
+              borderRadius: BorderRadius.circular(14),
+              child: InputDecorator(
+                decoration: _dec('Date of first lesson', Icons.event_outlined),
+                child: Text(
+                  date == null
+                      ? 'Tap to choose a date'
+                      : '${dayName(date)}, ${formatLongDate(date)}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: date == null ? Colors.black45 : Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+            if (date != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.flag_outlined, size: 18, color: Color(0xFF1E40AF)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Week ending: Friday, ${formatLongDate(fridayOfWeek(date))}',
+                      style: const TextStyle(
+                          color: Color(0xFF1E3A8A), fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ]),
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              decoration: _dec('Indicator code', Icons.tag,
+                  hint: 'e.g. B4.1.1.1.1 or K1.1.1.1.1'),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: _loading ? null : _generate,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: _loading
+                  ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                    )
+                  : const Text('Generate learner plan', style: TextStyle(fontSize: 16)),
+            ),
+            if (_error != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 14),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(_error!, style: const TextStyle(color: Color(0xFF991B1B))),
+              ),
+          ]),
         ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          value: _subject,
-          decoration: const InputDecoration(labelText: 'Subject', border: OutlineInputBorder()),
-          items: subjects.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-          onChanged: (v) => setState(() => _subject = v),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _code,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
-              labelText: 'Indicator code', hintText: 'e.g. B4.1.1.1.1 or K1.1.1.1.1', border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _loading ? null : _generate,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: _loading
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Generate', style: TextStyle(fontSize: 16)),
-          ),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
         if (p != null) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text('${_indicator?['code']}  ${_indicator?['indicator'] ?? ''}',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${_indicator?['code'] ?? ''}',
+                  style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text('${_indicator?['indicator'] ?? ''}',
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+            ]),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: OutlinedButton.icon(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: FilledButton.icon(
               onPressed: _printing ? null : _printPlan,
               icon: _printing
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
                   : const Icon(Icons.print_outlined),
               label: Text(_printing ? 'Preparing...' : 'Download / Print'),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: const Color(0xFFDC2626),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
             ),
           ),
-          _section('Strand', p['strand']),
-          _section('Sub-strand', p['sub_strand']),
-          _section('Content standard', p['content_standard']),
-          _section('Performance indicator', p['performance_indicator']),
-          _section('Core competences', p['core_competences']),
-          _section('Keywords', p['keywords']),
-          _section('Teaching and learning resources', p['tlr']),
-          _section('Phase 1: Starter', p['starter']),
-          _section('Phase 2: Main', p['main']),
-          _section('Phase 3: Plenary / Reflection', p['plenary']),
+          _section('Strand', Icons.menu_book_outlined, p['strand']),
+          _section('Sub-strand', Icons.bookmark_border, p['sub_strand']),
+          _section('Content standard', Icons.rule, p['content_standard']),
+          _section('Performance indicator', Icons.flag_outlined, p['performance_indicator']),
+          _section('Core competences', Icons.psychology_outlined, p['core_competences']),
+          _section('Keywords', Icons.key, p['keywords']),
+          _section('Teaching and learning resources', Icons.inventory_2_outlined, p['tlr']),
+          _section('Phase 1: Starter', Icons.play_circle_outline, p['starter']),
+          _section('Phase 2: Main', Icons.school_outlined, p['main']),
+          _section('Phase 3: Plenary / Reflection', Icons.forum_outlined, p['plenary']),
         ],
       ]),
     );
