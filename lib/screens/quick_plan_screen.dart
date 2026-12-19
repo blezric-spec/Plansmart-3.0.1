@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../plan_pdf.dart';
+import '../plan_store.dart';
+import '../school_profile.dart';
 
 class QuickPlanScreen extends StatefulWidget {
   const QuickPlanScreen({super.key});
@@ -40,14 +42,14 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     super.dispose();
   }
 
-  String _classLabel(String c) =>
-      c.startsWith('K') ? 'KG ${c.substring(1)}' : c.substring(1);
-
   Future<void> _generate() async {
-    if (_subject == null || _code.text.trim().isEmpty) {
+    final subject = _subject;
+    final code = _code.text.trim();
+    if (subject == null || code.isEmpty) {
       setState(() => _error = 'Choose a subject and enter the indicator code.');
       return;
     }
+    final level = _class;
     setState(() {
       _loading = true;
       _error = null;
@@ -56,15 +58,34 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     try {
       final res = await Supabase.instance.client.functions.invoke(
         'generate-plan-v2',
-        body: {'class_level': _class, 'subject': _subject, 'indicator_code': _code.text.trim()},
+        body: {'class_level': level, 'subject': subject, 'indicator_code': code},
       );
       final data = res.data as Map<String, dynamic>;
+      final plan = Map<String, dynamic>.from(data['plan'] as Map);
+      final indicator = Map<String, dynamic>.from(data['indicator'] as Map);
       setState(() {
-        _plan = Map<String, dynamic>.from(data['plan'] as Map);
-        _indicator = Map<String, dynamic>.from(data['indicator'] as Map);
-        _planClass = _class;
-        _planSubject = _subject;
+        _plan = plan;
+        _indicator = indicator;
+        _planClass = level;
+        _planSubject = subject;
       });
+      String? note;
+      try {
+        final online = await PlanStore.save(
+          kind: 'plan',
+          classLevel: level,
+          subject: subject,
+          indicatorCode: code.toUpperCase(),
+          plan: plan,
+          indicator: indicator,
+        );
+        note = online
+            ? 'Saved to My plans.'
+            : 'Saved on this phone. It uploads when you are online.';
+      } catch (_) {}
+      if (mounted && note != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+      }
     } on FunctionException catch (e) {
       final d = e.details;
       setState(() => _error = (d is Map && d['error'] != null)
@@ -82,11 +103,13 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     if (plan == null) return;
     setState(() => _printing = true);
     try {
+      final profile = await SchoolProfile.load();
       await printPlan(
         plan: plan,
         indicator: _indicator ?? <String, dynamic>{},
-        className: _classLabel(_planClass),
+        className: planClassLabel(_planClass),
         subject: _planSubject ?? '',
+        profile: profile,
       );
     } catch (_) {
       if (mounted) {
