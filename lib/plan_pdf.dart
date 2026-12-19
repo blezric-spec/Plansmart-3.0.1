@@ -6,9 +6,26 @@ import 'package:printing/printing.dart';
 
 import 'school_profile.dart';
 
+const _dayNames = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+];
+const _monthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 String planClassLabel(String c) => c.startsWith('K')
     ? 'KG ${c.substring(1)}'
     : (c.length > 1 ? c.substring(1) : c);
+
+String dayName(DateTime d) => _dayNames[d.weekday - 1];
+
+String formatLongDate(DateTime d) =>
+    '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
+
+/// The Friday of the Monday-to-Sunday week that contains [d].
+DateTime fridayOfWeek(DateTime d) =>
+    DateTime(d.year, d.month, d.day - (d.weekday - 1) + 4);
 
 Future<Uint8List> buildPlanPdf({
   required Map<String, dynamic> plan,
@@ -57,9 +74,24 @@ Future<Uint8List> buildPlanPdf({
     return clean(v.toString());
   }
 
+  // Week and date chosen by the teacher.
+  final meta = plan['_meta'] is Map
+      ? Map<String, dynamic>.from(plan['_meta'] as Map)
+      : <String, dynamic>{};
+  final weekText = (meta['week'] ?? '').toString();
+  final lessonDate = DateTime.tryParse((meta['date'] ?? '').toString());
+  final dayText = lessonDate == null ? '' : dayName(lessonDate);
+  final dateText = lessonDate == null ? '' : formatLongDate(lessonDate);
+  final weekEnding =
+      lessonDate == null ? '' : formatLongDate(fridayOfWeek(lessonDate));
+
+  final navy = PdfColor.fromInt(0xFF1E3A8A);
+  final tint = PdfColor.fromInt(0xFFEFF6FF);
+  final line = PdfColor.fromInt(0xFF94A3B8);
+
   const size = 9.0;
   final body = pw.TextStyle(font: regular, fontSize: size);
-  final strong = pw.TextStyle(font: bold, fontSize: size);
+  final strong = pw.TextStyle(font: bold, fontSize: size, color: navy);
   const dots = '....................';
 
   pw.Widget field(String label, String value) {
@@ -79,7 +111,7 @@ Future<Uint8List> buildPlanPdf({
 
   pw.Widget grid(List<List<pw.Widget>> rows) {
     return pw.Table(
-      border: pw.TableBorder.all(width: 0.7),
+      border: pw.TableBorder.all(width: 0.6, color: line),
       defaultColumnWidth: const pw.FlexColumnWidth(1),
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.top,
       children: [for (final r in rows) pw.TableRow(children: r)],
@@ -87,26 +119,92 @@ Future<Uint8List> buildPlanPdf({
   }
 
   pw.Widget head(String label) => pw.Container(
-        color: PdfColors.grey200,
-        padding: const pw.EdgeInsets.all(4),
+        color: navy,
+        padding: const pw.EdgeInsets.all(5),
         child: pw.Center(
-          child: pw.Text(label, style: strong, textAlign: pw.TextAlign.center),
+          child: pw.Text(
+            label,
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(
+                font: bold, fontSize: size, color: PdfColors.white),
+          ),
         ),
       );
 
   pw.Widget block(String value) => pw.Padding(
-        padding: const pw.EdgeInsets.all(4),
+        padding: const pw.EdgeInsets.all(5),
         child: pw.Text(value, style: body),
+      );
+
+  pw.Widget dayCell(String v) => pw.Container(
+        color: tint,
+        padding: const pw.EdgeInsets.all(4),
+        child: pw.Center(
+          child: pw.Text(
+            v.length > 3 ? v.substring(0, 3) : v,
+            style: pw.TextStyle(font: bold, fontSize: size, color: navy),
+          ),
+        ),
       );
 
   final indicatorText =
       clean('${indicator['code'] ?? ''}  ${indicator['indicator'] ?? ''}'.trim());
 
+  final banner = pw.Container(
+    width: double.infinity,
+    padding: const pw.EdgeInsets.symmetric(vertical: 9),
+    decoration: pw.BoxDecoration(
+      color: navy,
+      borderRadius: pw.BorderRadius.circular(6),
+    ),
+    child: pw.Column(
+      children: [
+        pw.Text(
+          'GHANA EDUCATION SERVICE',
+          style: pw.TextStyle(
+              font: bold, fontSize: 13, color: PdfColors.white),
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(
+          'LEARNER PLAN',
+          style: pw.TextStyle(
+              font: regular, fontSize: 9, color: PdfColors.white),
+        ),
+      ],
+    ),
+  );
+
+  final infoBox = pw.Container(
+    padding: const pw.EdgeInsets.all(5),
+    decoration: pw.BoxDecoration(
+      color: tint,
+      borderRadius: pw.BorderRadius.circular(6),
+      border: pw.Border.all(color: line, width: 0.6),
+    ),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        field('DISTRICT:', clean(profile.district)),
+        field('SCHOOL:', clean(profile.school)),
+        pw.Row(children: [
+          pw.Expanded(
+              child: field('ACADEMIC YEAR:', clean(profile.academicYear))),
+          pw.Expanded(child: field('TERM:', clean(profile.term))),
+        ]),
+        field('WEEK:', weekText),
+        pw.Row(children: [
+          pw.Expanded(child: field('SUBJECT:', clean(subject))),
+          pw.Expanded(child: field('CLASS:', clean(className))),
+        ]),
+      ],
+    ),
+  );
+
   final phases = pw.Table(
-    border: pw.TableBorder.all(width: 0.7),
-    defaultVerticalAlignment: pw.TableCellVerticalAlignment.top,
+    border: pw.TableBorder.all(width: 0.6, color: line),
+    defaultVerticalAlignment: pw.TableCellVerticalAlignment.full,
     columnWidths: {
-      0: const pw.FixedColumnWidth(46),
+      0: const pw.FixedColumnWidth(40),
       1: const pw.FlexColumnWidth(1),
       2: const pw.FlexColumnWidth(1.4),
       3: const pw.FlexColumnWidth(1),
@@ -119,7 +217,7 @@ Future<Uint8List> buildPlanPdf({
         head('PHASE 3:\nPLENARY / REFLECTION'),
       ]),
       pw.TableRow(children: [
-        block(''),
+        dayCell(dayText),
         block(bullets(plan['starter'])),
         block(bullets(plan['main'])),
         block(bullets(plan['plenary'])),
@@ -133,36 +231,20 @@ Future<Uint8List> buildPlanPdf({
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(36),
       build: (context) => [
-        pw.Center(
-          child: pw.Text(
-            'GHANA EDUCATION SERVICE',
-            style: pw.TextStyle(font: bold, fontSize: 13),
-          ),
-        ),
-        pw.SizedBox(height: 6),
-        field('DISTRICT:', clean(profile.district)),
-        field('SCHOOL:', clean(profile.school)),
-        pw.Row(children: [
-          pw.Expanded(
-              child: field('ACADEMIC YEAR:', clean(profile.academicYear))),
-          pw.Expanded(child: field('TERM:', clean(profile.term))),
-        ]),
-        field('WEEK:', ''),
-        pw.Row(children: [
-          pw.Expanded(child: field('SUBJECT:', clean(subject))),
-          pw.Expanded(child: field('CLASS:', clean(className))),
-        ]),
-        pw.SizedBox(height: 6),
+        banner,
+        pw.SizedBox(height: 8),
+        infoBox,
+        pw.SizedBox(height: 8),
         grid([
           [
-            field('WEEK ENDING:', ''),
+            field('WEEK ENDING:', weekEnding),
             field('CLASS SIZE:', clean(profile.classSize)),
           ],
         ]),
         grid([
           [
-            field('DAY:', ''),
-            field('DATE:', ''),
+            field('DAY:', dayText),
+            field('DATE:', dateText),
             field('PERIOD:', ''),
             field('LESSON:', ''),
           ],
@@ -195,12 +277,30 @@ Future<Uint8List> buildPlanPdf({
           ],
         ]),
         phases,
-        pw.SizedBox(height: 12),
-        pw.Row(children: [
-          pw.Expanded(child: field('Writer:', clean(profile.writer))),
-          pw.Expanded(child: field('Vetted by:', '')),
-        ]),
-        field('Sign:', ''),
+        pw.SizedBox(height: 14),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(child: field('Writer:', clean(profile.writer))),
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  field('Vetted by:', ''),
+                  field('Sign:', ''),
+                ],
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 10),
+        pw.Center(
+          child: pw.Text(
+            'Generated with PlanSmart AI',
+            style: pw.TextStyle(
+                font: regular, fontSize: 7, color: PdfColors.grey600),
+          ),
+        ),
       ],
     ),
   );
