@@ -21,6 +21,9 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
     'B4': ['Computing', 'Creative Arts', 'English Language', 'French', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
     'B5': ['Computing', 'Creative Arts', 'English Language', 'French', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
     'B6': ['Computing', 'Creative Arts', 'English Language', 'French', 'Ghanaian Language', 'History', 'Mathematics', 'Our World Our People', 'Religious and Moral Education', 'Science'],
+    'B7': ['Arabic', 'Career Technology', 'Computing', 'Creative Arts and Design', 'English Language', 'French', 'Ghanaian Language', 'Integrated Science', 'Mathematics', 'Physical and Health Education', 'Religious and Moral Education', 'Social Studies'],
+    'B8': ['Arabic', 'Career Technology', 'Computing', 'Creative Arts and Design', 'English Language', 'French', 'Ghanaian Language', 'Integrated Science', 'Mathematics', 'Physical and Health Education', 'Religious and Moral Education', 'Social Studies'],
+    'B9': ['Arabic', 'Career Technology', 'Computing', 'Creative Arts and Design', 'English Language', 'French', 'Ghanaian Language', 'Integrated Science', 'Mathematics', 'Physical and Health Education', 'Religious and Moral Education', 'Social Studies'],
   };
   static List<String> get classes => subjectsByClass.keys.toList();
 
@@ -231,7 +234,7 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
               items: classes
                   .map((c) => DropdownMenuItem(
                         value: c,
-                        child: Text(c.startsWith('K') ? 'KG ${c.substring(1)}' : 'Basic ${c.substring(1)}'),
+                        child: Text(planClassFull(c)),
                       ))
                   .toList(),
               onChanged: (v) => setState(() {
@@ -301,7 +304,7 @@ class _QuickPlanScreenState extends State<QuickPlanScreen> {
               controller: _code,
               textCapitalization: TextCapitalization.characters,
               decoration: _dec('Indicator code', Icons.tag,
-                  hint: 'e.g. B4.1.1.1.1 or K1.1.1.1.1'),
+                  hint: 'e.g. B4.1.1.1.1 or B7.1.1.1.1'),
             ),
             const SizedBox(height: 18),
             FilledButton(
