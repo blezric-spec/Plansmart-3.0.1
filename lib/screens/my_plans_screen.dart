@@ -3,8 +3,7 @@ import '../plan_pdf.dart';
 import '../plan_store.dart';
 import '../school_profile.dart';
 
-String _classFull(String c) =>
-    c.startsWith('K') ? 'KG ${c.substring(1)}' : 'Basic ${c.length > 1 ? c.substring(1) : c}';
+String _classFull(String c) => planClassFull(c);
 
 Future<void> _printSaved(BuildContext context, SavedPlan p) async {
   final messenger = ScaffoldMessenger.of(context);
